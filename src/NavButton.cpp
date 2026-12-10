@@ -58,7 +58,8 @@ namespace AP::NavButton {
 
     void Refresh() {
         const auto& cfg = Settings::GetSingleton();
-        if (!cfg.enabled || !cfg.showPreviewButton || !MenuWatcher::IsArmed()) {
+        if (!cfg.enabled || !cfg.showPreviewButton || !MenuWatcher::IsArmed() ||
+            HoverTracker::RowsPending()) {
             return;
         }
 
