@@ -19,6 +19,9 @@ namespace AP {
         [[nodiscard]] static RE::InventoryEntryData* GetSelectedOrHovered();
         static void ClearHovered();
 
+        [[nodiscard]] static RE::ItemList* OpenItemList();
+        [[nodiscard]] static bool RowsPending();
+
         // Re-evaluate this plugin's owner-scoped claim on Menu Studio's
         // floating item preview. Returns true when Menu Studio accepted the
         // state, false when the legacy Inventory3DManager fallback is needed.
@@ -68,6 +71,7 @@ namespace AP {
         static inline REL::Relocation<decltype(BarterAdvanceMovie)>      origBarterAdvance_;
         static inline REL::Relocation<decltype(InventoryAdvanceMovie)>   origInventoryAdvance_;
         static inline std::atomic<RE::InventoryEntryData*>               hovered_{ nullptr };
+        static inline std::atomic<bool>                                  resync_{ false };
         static inline bool                                                lastAutoMode_{ false };
         static inline bool                                                lastSuppressHoverModel_{ false };
         static inline bool                                                lastClearModelOnPreview_{

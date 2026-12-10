@@ -1,6 +1,7 @@
 #include "ListMarker.h"
 
 #include "DIIIIntegration.h"
+#include "HoverTracker.h"
 #include "MarkerRefresh.h"
 #include "MenuWatcher.h"
 #include "PreviewSession.h"
@@ -126,22 +127,10 @@ namespace AP {
     }
 
     void ListMarker::Apply() {
-        if (!MenuWatcher::IsArmed()) {
+        if (!MenuWatcher::IsArmed() || HoverTracker::RowsPending()) {
             return;
         }
-        auto* ui = RE::UI::GetSingleton();
-        if (!ui) {
-            return;
-        }
-        RE::ItemList* list = nullptr;
-        if (const auto container = ui->GetMenu<RE::ContainerMenu>()) {
-            list = container->GetRuntimeData().itemList;
-        } else if (const auto barter = ui->GetMenu<RE::BarterMenu>()) {
-            list = barter->GetRuntimeData().itemList;
-        } else if (const auto inventory = ui->GetMenu<RE::InventoryMenu>()) {
-            list = inventory->GetRuntimeData().itemList;
-        }
-        if (list) {
+        if (auto* list = HoverTracker::OpenItemList()) {
             ApplyToList(list);
         }
     }

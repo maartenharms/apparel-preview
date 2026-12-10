@@ -274,7 +274,7 @@ namespace AP {
                 if (change == PreviewSet::Change::kAdded) {
                     i3d->UnloadInventoryItem();
                 } else if (auto* entry = HoverTracker::GetHovered();
-                           entry && !cfg.suppressHoverModel) {
+                           entry && !cfg.suppressHoverModel && !HoverTracker::RowsPending()) {
                     auto* obj = entry->GetObject();
                     if (obj && obj->GetFormID() == a_formID &&
                         VariantKey(entry) == a_variantKey) {

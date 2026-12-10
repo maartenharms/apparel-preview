@@ -2,6 +2,7 @@
 
 #include "InputListener.h"
 #include "ItemPreviewSuppression.h"
+#include "ListMarker.h"
 #include "MenuWatcher.h"
 #include "MenuStudioApi.h"
 #include "NavButton.h"
@@ -193,7 +194,36 @@ namespace AP {
 
     RE::InventoryEntryData* HoverTracker::GetSelectedOrHovered() {
         SyncSelected();
-        return hovered_.load();
+        return RowsPending() ? nullptr : hovered_.load();
+    }
+
+    RE::ItemList* HoverTracker::OpenItemList() {
+        auto* ui = RE::UI::GetSingleton();
+        if (!ui) {
+            return nullptr;
+        }
+        if (const auto container = ui->GetMenu<RE::ContainerMenu>()) {
+            return container->GetRuntimeData().itemList;
+        }
+        if (const auto barter = ui->GetMenu<RE::BarterMenu>()) {
+            return barter->GetRuntimeData().itemList;
+        }
+        if (const auto inventory = ui->GetMenu<RE::InventoryMenu>()) {
+            return inventory->GetRuntimeData().itemList;
+        }
+        return nullptr;
+    }
+
+    bool HoverTracker::RowsPending() {
+        const auto* list = OpenItemList();
+        // Equipping, dropping or moving an item can free ExtraDataLists that
+        // rows still point to. The engine sets updatePending until it has
+        // rebuilt the rows; reading one before that is a use-after-free.
+        if (!list || !list->updatePending) {
+            return false;
+        }
+        resync_ = true;  // SyncSelected repeats what the caller skips
+        return true;
     }
 
     void HoverTracker::ClearHovered() {
@@ -207,6 +237,9 @@ namespace AP {
 
     bool HoverTracker::SyncItemPreviewSuppression() {
         auto* entry = hovered_.load();
+        if (entry && RowsPending()) {
+            return false;
+        }
         auto* obj   = entry ? entry->GetObject() : nullptr;
         auto* armo  = obj ? obj->As<RE::TESObjectARMO>() : nullptr;
         const auto& cfg = Settings::GetSingleton();
@@ -226,21 +259,17 @@ namespace AP {
         if (!MenuWatcher::IsArmedAndMenuOpen()) {
             return;
         }
-        auto* ui = RE::UI::GetSingleton();
-        if (!ui) {
-            return;
-        }
-
-        RE::ItemList* list = nullptr;
-        if (const auto container = ui->GetMenu<RE::ContainerMenu>()) {
-            list = container->GetRuntimeData().itemList;
-        } else if (const auto barter = ui->GetMenu<RE::BarterMenu>()) {
-            list = barter->GetRuntimeData().itemList;
-        } else if (const auto inventory = ui->GetMenu<RE::InventoryMenu>()) {
-            list = inventory->GetRuntimeData().itemList;
-        }
+        auto* list = OpenItemList();
         if (!list || list->updatePending) {
             return;  // list rebuild in progress; keep the last stable selection
+        }
+        if (resync_.exchange(false)) {
+            spdlog::debug("rows rebuilt, running the syncs that waited");
+            SKSE::GetTaskInterface()->AddTask([] {
+                SyncItemPreviewSuppression();
+                ListMarker::Apply();
+            });
+            SKSE::GetTaskInterface()->AddUITask([] { NavButton::Refresh(); });
         }
 
         auto* selected = list->GetSelectedItem();
